@@ -31,6 +31,7 @@
         <button class="btn" id="btnRemoteQr" type="button">📱 รีโมต (QR)</button>
         <button class="btn" id="btnSecondScreen" type="button">🖥 จอที่ 2 : ปิด</button>
         <button class="btn" id="btnTheme" type="button">🎨 ธีม</button>
+        <button class="btn" id="btnSettings" type="button">⚙️ ตั้งค่า</button>
         <button class="btn pri" id="btnQueueHeader" type="button">🎵 เพลลิสต์ (0)</button>
       </div>
     </header>
@@ -58,6 +59,24 @@
             <div class="up-next-title" id="upNextTitle"></div>
           </div>
           <div class="sfx-banner" id="sfxBanner"></div>
+          <div class="lyrics-overlay" id="lyricsOverlay">
+            <div class="lyric-cur" id="lyricCur"></div>
+            <div class="lyric-next" id="lyricNext"></div>
+          </div>
+          <div class="end-overlay" id="endOverlay">
+            <div class="end-card">
+              <div class="end-badge">🎤 จบเพลงแล้ว! สุดยอดมาก!</div>
+              <div class="end-song" id="endSongTitle"></div>
+              <div class="end-next-wrap">
+                <div class="end-countdown" id="endCountdown">กำลังขึ้นเพลงถัดไปใน 4...</div>
+                <div class="end-next-title" id="endNextTitle"></div>
+              </div>
+              <div class="end-btns">
+                <button class="btn pri" id="btnEndNextNow" type="button">⏭ เล่นเพลงถัดไปทันที</button>
+                <button class="btn" id="btnEndClose" type="button">✕ กลับหน้าเลือกเพลง</button>
+              </div>
+            </div>
+          </div>
           <div class="fs-top">
             <div class="fs-title" id="fsTitle">พร้อมร้องคาราโอเกะ</div>
             <div class="fs-next" id="fsNext"></div>
@@ -86,7 +105,7 @@
           <button class="btn" id="btnNext" type="button">⏭ ถัดไป</button>
           <button class="btn" id="btnStop" type="button">⏹ หยุด</button>
           <button class="btn" id="btnAudio" type="button">🔊 100%</button>
-          <button class="btn" id="btnSpeed" type="button">⚡ 1.0x</button>
+          <button class="btn" id="btnLyrics" type="button">📝 เนื้อเพลง</button>
           <button class="btn" id="btnFullscreen" type="button">⛶ เต็มจอ</button>
         </div>
       </section>
@@ -112,11 +131,11 @@
             <button class="btn pri" id="btnSearch" type="submit">🔍 ค้นหา</button>
             <button class="btn icon-only" id="btnVoice" type="button" title="ค้นหาด้วยเสียง (ภาษาไทย)">🎤</button>
           </form>
-          <div class="search-opts">
-            <label class="karaoke-toggle">
-              <input type="checkbox" id="chkAutoKaraoke" checked />
-              <span>เติมคำว่า "คาราโอเกะ" อัตโนมัติเวลาค้นหา</span>
-            </label>
+          <div class="search-modes" id="searchModes" role="group" aria-label="โหมดการค้นหา">
+            <button class="mode-pill active" data-mode="karaoke" type="button">🎤 คาราโอเกะ</button>
+            <button class="mode-pill" data-mode="mv" type="button">🎬 MV ต้นฉบับ</button>
+            <button class="mode-pill" data-mode="lyrics" type="button">📝 มีเนื้อเพลง</button>
+            <button class="mode-pill" data-mode="raw" type="button">🔍 ตามที่พิมพ์</button>
           </div>
           <div class="rec-cats" id="recCats" role="group" aria-label="หมวดเพลงแนะนำ">
             <button class="rec-pill active" data-cat="hot" type="button">🔥 ฮิตแนะนำ</button>
@@ -245,6 +264,79 @@
         <button class="btn" id="btnNewRoom" type="button">🔄 สุ่มรหัสห้องใหม่</button>
         <button class="btn pri" id="btnQrClose" type="button">เสร็จสิ้น</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Lyrics & Timing Modal -->
+  <div class="modal-bg" id="lyricsModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">📝 เนื้อเพลงซิงก์ &amp; ปรับจังหวะ</div>
+          <div class="modal-sub" id="lyricsModalStatus">ค้นหาเนื้อเพลงซิงก์อัตโนมัติ (LRCLIB)</div>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>แสดงเนื้อเพลงบนวิดีโอ</span>
+          <span id="lyricsToggleState">เปิด</span>
+        </div>
+        <button class="btn pri" id="btnToggleLyrics" type="button">📝 เปิด/ปิด แถบเนื้อเพลง</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>⏱ ปรับจังหวะเนื้อเพลง (Offset)</span>
+          <span id="lyricsOffsetVal">0.0s</span>
+        </div>
+        <div class="speed-pills" id="lyricsOffsetBtns">
+          <button class="speed-pill" data-delta="-0.5" type="button">-0.5s</button>
+          <button class="speed-pill" data-delta="-0.1" type="button">-0.1s</button>
+          <button class="speed-pill" data-delta="0" type="button">รีเซ็ต</button>
+          <button class="speed-pill" data-delta="0.1" type="button">+0.1s</button>
+          <button class="speed-pill" data-delta="0.5" type="button">+0.5s</button>
+        </div>
+      </div>
+
+      <button class="act-row cancel" id="btnLyricsClose" type="button">เสร็จสิ้น</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">⚙️ ตั้งค่า TorTonn karaoke</div>
+          <div class="modal-sub">ปรับแต่งการทำงานอัตโนมัติตามสไตล์การร้องของคุณ</div>
+        </div>
+      </div>
+
+      <div class="settings-list">
+        <label class="setting-item">
+          <span>⛶ ออโต้เต็มจอเมื่อเริ่มเล่นเพลง (บนทีวี)</span>
+          <input type="checkbox" id="setAutoFs" />
+        </label>
+        <label class="setting-item">
+          <span>🎲 Auto-DJ แรนด้อมเพลงใกล้เคียงเมื่อคิวหมด</span>
+          <input type="checkbox" id="setAutoDj" />
+        </label>
+        <label class="setting-item">
+          <span>🎤 แสดงหน้าจอจบเพลง + นับถอยหลังเพลงถัดไป</span>
+          <input type="checkbox" id="setEndScreen" />
+        </label>
+        <label class="setting-item">
+          <span>👏 เล่นเสียงปรบมืออัตโนมัติเมื่อจบเพลง</span>
+          <input type="checkbox" id="setAutoApplause" />
+        </label>
+        <label class="setting-item">
+          <span>📝 แสดงเนื้อเพลงซิงก์อัตโนมัติ (LRCLIB)</span>
+          <input type="checkbox" id="setShowLyrics" />
+        </label>
+      </div>
+
+      <button class="act-row pri" id="btnSettingsClose" type="button">บันทึก &amp; ปิด</button>
     </div>
   </div>
 

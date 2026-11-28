@@ -115,6 +115,17 @@ html, body {
   border-color: rgba(251, 191, 36, 0.45);
 }
 
+.r-lyrics-bar {
+  display: grid;
+  grid-template-columns: 1.6fr 0.7fr 0.7fr;
+  gap: 6px;
+}
+
+.r-lyrics-bar .btn {
+  padding: 7px 4px;
+  font-size: 11.5px;
+}
+
 .r-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

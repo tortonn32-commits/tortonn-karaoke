@@ -69,6 +69,13 @@
       <button class="btn sfx-btn" data-sfx="sparkle" type="button">✨ ซึ้ง</button>
     </section>
 
+    <!-- Lyrics Quick Controls -->
+    <section class="r-lyrics-bar" id="remoteLyricsBar">
+      <button class="btn" id="rBtnToggleLyrics" type="button">📝 เปิด/ปิด เนื้อเพลง</button>
+      <button class="btn" data-ldelta="-0.5" type="button">⏱ -0.5s</button>
+      <button class="btn" data-ldelta="0.5" type="button">⏱ +0.5s</button>
+    </section>
+
     <!-- Tabs -->
     <div class="r-tabs">
       <button class="tab active" data-tab="search" id="rTabSearch" type="button">▶ ค้นหา</button>
@@ -89,11 +96,11 @@
         <button class="btn pri" id="rBtnSearch" type="submit">🔍 ค้นหา</button>
         <button class="btn icon-only" id="rBtnVoice" type="button" title="ค้นหาด้วยเสียง">🎤</button>
       </form>
-      <div class="search-opts">
-        <label class="karaoke-toggle">
-          <input type="checkbox" id="rChkKaraoke" checked />
-          <span>เติมคำว่า "คาราโอเกะ" อัตโนมัติ</span>
-        </label>
+      <div class="search-modes" id="rSearchModes" role="group" aria-label="โหมดการค้นหา">
+        <button class="mode-pill active" data-mode="karaoke" type="button">🎤 คาราโอเกะ</button>
+        <button class="mode-pill" data-mode="mv" type="button">🎬 MV ต้นฉบับ</button>
+        <button class="mode-pill" data-mode="lyrics" type="button">📝 มีเนื้อเพลง</button>
+        <button class="mode-pill" data-mode="raw" type="button">🔍 ตามที่พิมพ์</button>
       </div>
       <div class="rec-cats" id="rRecCats" role="group" aria-label="หมวดเพลงแนะนำ">
         <button class="rec-pill active" data-cat="hot" type="button">🔥 ฮิตแนะนำ</button>

@@ -38,6 +38,20 @@
     recCat: 'hot',
     recLabel: '🔥 ฮิตแนะนำ',
     isRecommendedView: true,
+    searchMode: loadJSON('ytk_search_mode', 'karaoke'),
+    settings: Object.assign(
+      {
+        autoFullscreen: true,
+        autoDj: true,
+        endScreen: true,
+        autoApplause: true,
+        showLyrics: true,
+      },
+      loadJSON('ytk_settings', {})
+    ),
+    lyricsLines: [],
+    lyricsOffset: 0,
+    lyricsTrackTitle: '',
     queue: loadJSON('ytk_queue', []),
     history: loadJSON('ytk_history', []),
     favorites: loadJSON('ytk_favorites', []),
@@ -84,12 +98,13 @@
     btnNext: $('btnNext'),
     btnStop: $('btnStop'),
     btnAudio: $('btnAudio'),
-    btnSpeed: $('btnSpeed'),
+    btnLyrics: $('btnLyrics'),
     btnFullscreen: $('btnFullscreen'),
     btnSecondScreen: $('btnSecondScreen'),
     btnRemoteQr: $('btnRemoteQr'),
     hdrRoomCode: $('hdrRoomCode'),
     btnTheme: $('btnTheme'),
+    btnSettings: $('btnSettings'),
     btnQueueHeader: $('btnQueueHeader'),
     tabSearch: $('tabSearch'),
     tabQueue: $('tabQueue'),
@@ -99,11 +114,20 @@
     upNextTag: $('upNextTag'),
     upNextTitle: $('upNextTitle'),
     sfxBanner: $('sfxBanner'),
+    lyricsOverlay: $('lyricsOverlay'),
+    lyricCur: $('lyricCur'),
+    lyricNext: $('lyricNext'),
+    endOverlay: $('endOverlay'),
+    endSongTitle: $('endSongTitle'),
+    endCountdown: $('endCountdown'),
+    endNextTitle: $('endNextTitle'),
+    btnEndNextNow: $('btnEndNextNow'),
+    btnEndClose: $('btnEndClose'),
     searchArea: $('searchArea'),
     searchForm: $('searchForm'),
     searchInput: $('searchInput'),
     btnVoice: $('btnVoice'),
-    chkAutoKaraoke: $('chkAutoKaraoke'),
+    searchModes: $('searchModes'),
     recCats: $('recCats'),
     btnBackRec: $('btnBackRec'),
     listMeta: $('listMeta'),
@@ -137,6 +161,20 @@
     btnCopyQrUrl: $('btnCopyQrUrl'),
     btnNewRoom: $('btnNewRoom'),
     btnQrClose: $('btnQrClose'),
+    lyricsModal: $('lyricsModal'),
+    lyricsModalStatus: $('lyricsModalStatus'),
+    lyricsToggleState: $('lyricsToggleState'),
+    btnToggleLyrics: $('btnToggleLyrics'),
+    lyricsOffsetVal: $('lyricsOffsetVal'),
+    lyricsOffsetBtns: $('lyricsOffsetBtns'),
+    btnLyricsClose: $('btnLyricsClose'),
+    settingsModal: $('settingsModal'),
+    setAutoFs: $('setAutoFs'),
+    setAutoDj: $('setAutoDj'),
+    setEndScreen: $('setEndScreen'),
+    setAutoApplause: $('setAutoApplause'),
+    setShowLyrics: $('setShowLyrics'),
+    btnSettingsClose: $('btnSettingsClose'),
     toast: $('toast'),
   };
 
@@ -274,11 +312,8 @@
     } else if (s === YT.PlayerState.ENDED) {
       state.isPlaying = false;
       hideUpNextBanner();
-      if (state.queue.length > 0) {
-        playNextInQueue();
-      } else {
-        playAutoDjNext();
-      }
+      hideLyricsOverlay();
+      handleSongEnded();
     }
   }
 
@@ -294,13 +329,14 @@
         if (dur > 0) {
           el.seekBar.value = Math.round((cur / dur) * 1000);
           el.timeText.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
+          updateSyncedLyricsUI(cur);
           const remaining = dur - cur;
           if (remaining > 1 && remaining <= 18) {
             if (state.queue.length > 0) {
               showUpNextBanner('⏭ เพลงถัดไปในคิว', state.queue[0].title, 0);
-            } else if (state.autoDjNext) {
+            } else if (state.settings.autoDj && state.autoDjNext) {
               showUpNextBanner('🎲 เล่นต่ออัตโนมัติ', state.autoDjNext.title, 0);
-            } else if (state.currentTrack) {
+            } else if (state.settings.autoDj && state.currentTrack) {
               prepareAutoDjNext(state.currentTrack);
             }
           } else if (remaining > 20 && !upNextTempTimer) {
@@ -331,10 +367,13 @@
     el.seekBar.value = 0;
     el.timeText.textContent = `0:00 / ${track.duration || '0:00'}`;
 
+    hideEndOverlay();
     if (isTvDevice) {
       player.loadVideoById({ videoId: track.videoId, suggestedQuality: 'hd720' });
-      [el.songModal, el.audioModal, el.themeModal, el.qrModal].forEach(closeModal);
-      enterCssFullscreen();
+      [el.songModal, el.audioModal, el.themeModal, el.qrModal, el.lyricsModal, el.settingsModal].filter(Boolean).forEach(closeModal);
+      if (state.settings.autoFullscreen) {
+        enterCssFullscreen();
+      }
     } else {
       player.loadVideoById(track.videoId);
     }
@@ -343,11 +382,175 @@
     recordPlayCount(track);
     hideUpNextBanner();
     state.autoDjNext = null;
-    prepareAutoDjNext(track);
+    if (state.settings.autoDj) {
+      prepareAutoDjNext(track);
+    }
+    loadLyricsForTrack(track);
     updateQueueBadges();
     renderList();
     syncSecondScreen('load');
     syncHostRoom();
+  }
+
+  // --- Synced Lyrics (LRCLIB) ---
+  function parseLrc(lrcText) {
+    const out = [];
+    if (!lrcText) return out;
+    for (const rawLine of lrcText.split(/\r?\n/)) {
+      const m = rawLine.match(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
+      if (!m) continue;
+      const t = parseInt(m[1], 10) * 60 + parseFloat(m[2]);
+      const txt = m[3].trim();
+      if (txt) out.push({ time: t, text: txt });
+    }
+    out.sort((a, b) => a.time - b.time);
+    return out;
+  }
+
+  function cleanSongTitleForLyrics(track) {
+    if (!track) return '';
+    return (track.title || '')
+      .replace(/\[.*?\]|\(.*?\)|【.*?】/g, ' ')
+      .replace(/คาราโอเกะ|karaoke|original|official|mv|music video|lyric|lyrics|เนื้อเพลง|hd|4k/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  async function loadLyricsForTrack(track) {
+    state.lyricsLines = [];
+    state.lyricsOffset = 0;
+    state.lyricsTrackTitle = '';
+    hideLyricsOverlay();
+    updateLyricsModalUI();
+    if (!track) return;
+    const q = cleanSongTitleForLyrics(track);
+    if (!q) return;
+    if (el.lyricsModalStatus) el.lyricsModalStatus.textContent = `กำลังค้นหาเนื้อเพลง: "${q}"...`;
+    try {
+      const resp = await fetch(`/api/lyrics?q=${encodeURIComponent(q)}`);
+      const data = await resp.json();
+      if (!state.currentTrack || state.currentTrack.videoId !== track.videoId) return;
+      if (data && data.ok && data.syncedLyrics) {
+        state.lyricsLines = parseLrc(data.syncedLyrics);
+        state.lyricsTrackTitle = data.trackName || q;
+      }
+      updateLyricsModalUI();
+    } catch {
+      updateLyricsModalUI();
+    }
+  }
+
+  function hideLyricsOverlay() {
+    if (el.lyricsOverlay) el.lyricsOverlay.classList.remove('visible');
+  }
+
+  function updateSyncedLyricsUI(currentSec) {
+    if (!el.lyricsOverlay) return;
+    if (!state.settings.showLyrics || state.lyricsLines.length === 0 || !state.currentTrack) {
+      el.lyricsOverlay.classList.remove('visible');
+      return;
+    }
+    const t = currentSec + state.lyricsOffset;
+    let idx = -1;
+    for (let i = 0; i < state.lyricsLines.length; i++) {
+      if (state.lyricsLines[i].time <= t) idx = i;
+      else break;
+    }
+    if (idx < 0) {
+      el.lyricCur.textContent = `🎵 ${state.lyricsTrackTitle || state.currentTrack.title}`;
+      el.lyricNext.textContent = state.lyricsLines[0] ? state.lyricsLines[0].text : '';
+    } else {
+      el.lyricCur.textContent = state.lyricsLines[idx].text;
+      el.lyricNext.textContent = state.lyricsLines[idx + 1] ? state.lyricsLines[idx + 1].text : '';
+    }
+    el.lyricsOverlay.classList.add('visible');
+  }
+
+  function updateLyricsModalUI() {
+    if (el.lyricsToggleState) {
+      el.lyricsToggleState.textContent = state.settings.showLyrics ? 'เปิด' : 'ปิด';
+    }
+    if (el.lyricsOffsetVal) {
+      const sign = state.lyricsOffset > 0 ? '+' : '';
+      el.lyricsOffsetVal.textContent = `${sign}${state.lyricsOffset.toFixed(1)}s`;
+    }
+    if (el.btnLyrics) {
+      el.btnLyrics.classList.toggle('active-toggle', Boolean(state.settings.showLyrics && state.lyricsLines.length > 0));
+    }
+    if (el.lyricsModalStatus) {
+      if (state.lyricsLines.length > 0) {
+        el.lyricsModalStatus.textContent = `พบเนื้อเพลงซิงก์แล้ว (${state.lyricsLines.length} บรรทัด)`;
+      } else if (state.currentTrack) {
+        el.lyricsModalStatus.textContent = 'ไม่พบเนื้อเพลงซิงก์สำหรับเพลงนี้ในฐานข้อมูล LRCLIB';
+      } else {
+        el.lyricsModalStatus.textContent = 'ค้นหาเนื้อเพลงซิงก์อัตโนมัติ (LRCLIB)';
+      }
+    }
+  }
+
+  function adjustLyricsOffset(delta) {
+    if (delta === 0) state.lyricsOffset = 0;
+    else state.lyricsOffset = Math.round((state.lyricsOffset + delta) * 10) / 10;
+    updateLyricsModalUI();
+    showToast(`⏱ จังหวะเนื้อเพลง: ${state.lyricsOffset > 0 ? '+' : ''}${state.lyricsOffset.toFixed(1)}s`);
+  }
+
+  // --- End-of-Song Overlay & Countdown ---
+  let endCountdownTimer = null;
+  function hideEndOverlay() {
+    clearInterval(endCountdownTimer);
+    endCountdownTimer = null;
+    if (el.endOverlay) el.endOverlay.classList.remove('visible');
+  }
+
+  function proceedAfterSongEnd() {
+    hideEndOverlay();
+    if (state.queue.length > 0) {
+      playNextInQueue();
+    } else if (state.settings.autoDj) {
+      playAutoDjNext();
+    } else {
+      el.btnPlayPause.textContent = '▶ เล่น';
+      el.fsPlayPause.textContent = '▶ เล่น';
+      el.statusText.textContent = 'เล่นจบแล้ว · เลือกเพลงใหม่ได้เลย';
+      if (isTvDevice) exitCssFullscreen();
+      syncHostRoom();
+    }
+  }
+
+  function handleSongEnded() {
+    const finishedTitle = state.currentTrack ? state.currentTrack.title : '';
+    if (state.settings.autoApplause) {
+      playSoundEffect('clap');
+    }
+    if (!state.settings.endScreen || !el.endOverlay) {
+      proceedAfterSongEnd();
+      return;
+    }
+
+    const nextTrack = state.queue.length > 0 ? state.queue[0] : (state.settings.autoDj ? state.autoDjNext : null);
+    el.endSongTitle.textContent = finishedTitle;
+    el.endNextTitle.textContent = nextTrack
+      ? (state.queue.length > 0 ? `⏭ ${nextTrack.title}` : `🎲 ${nextTrack.title}`)
+      : (state.settings.autoDj ? '🎲 กำลังสุ่มเพลงใกล้เคียง...' : 'ไม่มีเพลงในคิวถัดไป');
+
+    let sec = 4;
+    el.endCountdown.textContent = nextTrack || state.settings.autoDj
+      ? `กำลังขึ้นเพลงถัดไปใน ${sec} วินาที...`
+      : 'จบคิวเพลงแล้ว';
+    el.endOverlay.classList.add('visible');
+
+    clearInterval(endCountdownTimer);
+    endCountdownTimer = setInterval(() => {
+      sec -= 1;
+      if (sec <= 0) {
+        proceedAfterSongEnd();
+      } else {
+        el.endCountdown.textContent = nextTrack || state.settings.autoDj
+          ? `กำลังขึ้นเพลงถัดไปใน ${sec} วินาที...`
+          : `กำลังกลับหน้าหลักใน ${sec} วินาที...`;
+      }
+    }, 1000);
   }
 
   // --- Up Next Banner & Auto-DJ ---
@@ -617,7 +820,6 @@
     el.btnAudio.textContent = state.isMuted ? '🔇 ปิด' : `🔊 ${state.volume}%`;
     el.btnMuteToggle.textContent = state.isMuted ? '🔊 เปิดเสียง (Unmute)' : '🔇 ปิดเสียง (Mute)';
     el.speedVal.textContent = `${state.playbackRate}x`;
-    el.btnSpeed.textContent = `⚡ ${state.playbackRate}x`;
     el.speedPills.querySelectorAll('.speed-pill').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.rate) === state.playbackRate);
     });
@@ -749,8 +951,12 @@
     }
 
     let finalQuery = trimmed;
-    if (el.chkAutoKaraoke.checked && !/คาราโอเกะ|karaoke/i.test(finalQuery)) {
+    if (state.searchMode === 'karaoke' && !/คาราโอเกะ|karaoke/i.test(finalQuery)) {
       finalQuery = `${finalQuery} คาราโอเกะ`;
+    } else if (state.searchMode === 'mv' && !/official|mv/i.test(finalQuery)) {
+      finalQuery = `${finalQuery} Official MV`;
+    } else if (state.searchMode === 'lyrics' && !/เนื้อเพลง|lyric/i.test(finalQuery)) {
+      finalQuery = `${finalQuery} เนื้อเพลง lyrics`;
     }
 
     state.activeTab = 'search';
@@ -1254,10 +1460,99 @@
     }
   });
 
-  // Audio & Speed modal
+  // Audio & Speed modal + Lyrics modal + Settings modal
   el.btnAudio.addEventListener('click', () => el.audioModal.classList.add('open'));
-  el.btnSpeed.addEventListener('click', () => el.audioModal.classList.add('open'));
   el.btnAudioDone.addEventListener('click', () => closeModal(el.audioModal));
+
+  if (el.btnLyrics) {
+    el.btnLyrics.addEventListener('click', () => {
+      updateLyricsModalUI();
+      el.lyricsModal.classList.add('open');
+    });
+  }
+  if (el.btnLyricsClose) {
+    el.btnLyricsClose.addEventListener('click', () => closeModal(el.lyricsModal));
+  }
+  if (el.btnToggleLyrics) {
+    el.btnToggleLyrics.addEventListener('click', () => {
+      state.settings.showLyrics = !state.settings.showLyrics;
+      saveJSON('ytk_settings', state.settings);
+      if (!state.settings.showLyrics) hideLyricsOverlay();
+      updateLyricsModalUI();
+      syncSettingsUI();
+      showToast(state.settings.showLyrics ? '📝 เปิดแถบเนื้อเพลงแล้ว' : '📝 ปิดแถบเนื้อเพลงแล้ว');
+    });
+  }
+  if (el.lyricsOffsetBtns) {
+    el.lyricsOffsetBtns.querySelectorAll('[data-delta]').forEach((b) => {
+      b.addEventListener('click', () => adjustLyricsOffset(Number(b.dataset.delta)));
+    });
+  }
+
+  function syncSettingsUI() {
+    if (el.setAutoFs) el.setAutoFs.checked = Boolean(state.settings.autoFullscreen);
+    if (el.setAutoDj) el.setAutoDj.checked = Boolean(state.settings.autoDj);
+    if (el.setEndScreen) el.setEndScreen.checked = Boolean(state.settings.endScreen);
+    if (el.setAutoApplause) el.setAutoApplause.checked = Boolean(state.settings.autoApplause);
+    if (el.setShowLyrics) el.setShowLyrics.checked = Boolean(state.settings.showLyrics);
+  }
+
+  function saveSettingsFromUI() {
+    state.settings.autoFullscreen = Boolean(el.setAutoFs?.checked);
+    state.settings.autoDj = Boolean(el.setAutoDj?.checked);
+    state.settings.endScreen = Boolean(el.setEndScreen?.checked);
+    state.settings.autoApplause = Boolean(el.setAutoApplause?.checked);
+    state.settings.showLyrics = Boolean(el.setShowLyrics?.checked);
+    saveJSON('ytk_settings', state.settings);
+    if (!state.settings.showLyrics) hideLyricsOverlay();
+    updateLyricsModalUI();
+  }
+
+  if (el.btnSettings) {
+    el.btnSettings.addEventListener('click', () => {
+      syncSettingsUI();
+      el.settingsModal.classList.add('open');
+    });
+  }
+  if (el.btnSettingsClose) {
+    el.btnSettingsClose.addEventListener('click', () => {
+      saveSettingsFromUI();
+      closeModal(el.settingsModal);
+      showToast('บันทึกการตั้งค่าแล้ว');
+    });
+  }
+  [el.setAutoFs, el.setAutoDj, el.setEndScreen, el.setAutoApplause, el.setShowLyrics].filter(Boolean).forEach((chk) => {
+    chk.addEventListener('change', saveSettingsFromUI);
+  });
+
+  if (el.btnEndNextNow) {
+    el.btnEndNextNow.addEventListener('click', proceedAfterSongEnd);
+  }
+  if (el.btnEndClose) {
+    el.btnEndClose.addEventListener('click', () => {
+      hideEndOverlay();
+      stopTrack();
+    });
+  }
+
+  if (el.searchModes) {
+    const updateSearchModePills = () => {
+      el.searchModes.querySelectorAll('.mode-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === state.searchMode);
+      });
+    };
+    updateSearchModePills();
+    el.searchModes.querySelectorAll('.mode-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.searchMode = btn.dataset.mode;
+        saveJSON('ytk_search_mode', state.searchMode);
+        updateSearchModePills();
+        if (el.searchInput.value.trim()) {
+          performSearch(el.searchInput.value);
+        }
+      });
+    });
+  }
 
   el.volSlider.addEventListener('input', () => {
     state.volume = Number(el.volSlider.value);
@@ -1414,6 +1709,16 @@
       case 'toggle_fav':
         if (p.videoId) toggleFavorite(p);
         break;
+      case 'toggle_lyrics':
+        state.settings.showLyrics = !state.settings.showLyrics;
+        saveJSON('ytk_settings', state.settings);
+        if (!state.settings.showLyrics) hideLyricsOverlay();
+        updateLyricsModalUI();
+        showToast(state.settings.showLyrics ? '📱 เปิดเนื้อเพลงซิงก์แล้ว' : '📱 ปิดเนื้อเพลงซิงก์แล้ว');
+        break;
+      case 'lyrics_offset':
+        adjustLyricsOffset(Number(p.delta || 0));
+        break;
       case 'toggle_play':
         togglePlayPause();
         break;
@@ -1513,7 +1818,7 @@
   });
 
   // Backdrop click & Escape to close modals
-  [el.songModal, el.audioModal, el.themeModal, el.qrModal].forEach((m) => {
+  [el.songModal, el.audioModal, el.themeModal, el.qrModal, el.lyricsModal, el.settingsModal].filter(Boolean).forEach((m) => {
     m.addEventListener('click', (e) => {
       if (e.target === m) closeModal(m);
     });
@@ -1521,7 +1826,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      [el.songModal, el.audioModal, el.themeModal, el.qrModal].forEach(closeModal);
+      [el.songModal, el.audioModal, el.themeModal, el.qrModal, el.lyricsModal, el.settingsModal].filter(Boolean).forEach(closeModal);
       return;
     }
     const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -1538,10 +1843,14 @@
 
   // TV Remote Back Handler & ?tv=1 mode
   window.handleTvBack = () => {
-    for (const m of [el.songModal, el.audioModal, el.themeModal, el.qrModal]) {
+    if (el.endOverlay && el.endOverlay.classList.contains('visible')) {
+      hideEndOverlay();
+      return true;
+    }
+    for (const m of [el.songModal, el.audioModal, el.themeModal, el.qrModal, el.lyricsModal, el.settingsModal].filter(Boolean)) {
       if (m.classList.contains('open')) {
         closeModal(m);
-        if (m === el.qrModal && isTvDevice && state.currentTrack && state.isPlaying) {
+        if (m === el.qrModal && isTvDevice && state.currentTrack && state.isPlaying && state.settings.autoFullscreen) {
           enterCssFullscreen();
         }
         return true;

@@ -33,6 +33,7 @@
     recCat: 'hot',
     recLabel: '🔥 ฮิตแนะนำ',
     isRecommendedView: true,
+    searchMode: 'karaoke',
     queue: [],
     favorites: [],
     currentTrack: null,
@@ -64,6 +65,8 @@
     rNowPlaying: $('rNowPlaying'),
     remotePad: $('remotePad'),
     remoteSfx: $('remoteSfx'),
+    remoteLyricsBar: $('remoteLyricsBar'),
+    rBtnToggleLyrics: $('rBtnToggleLyrics'),
     rTabSearch: $('rTabSearch'),
     rTabQueue: $('rTabQueue'),
     rTabFav: $('rTabFav'),
@@ -71,7 +74,7 @@
     rSearchForm: $('rSearchForm'),
     rSearchInput: $('rSearchInput'),
     rBtnVoice: $('rBtnVoice'),
-    rChkKaraoke: $('rChkKaraoke'),
+    rSearchModes: $('rSearchModes'),
     rRecCats: $('rRecCats'),
     rListMeta: $('rListMeta'),
     rSongList: $('rSongList'),
@@ -261,8 +264,12 @@
     }
 
     let finalQuery = trimmed;
-    if (el.rChkKaraoke.checked && !/คาราโอเกะ|karaoke/i.test(finalQuery)) {
+    if (state.searchMode === 'karaoke' && !/คาราโอเกะ|karaoke/i.test(finalQuery)) {
       finalQuery = `${finalQuery} คาราโอเกะ`;
+    } else if (state.searchMode === 'mv' && !/official|mv/i.test(finalQuery)) {
+      finalQuery = `${finalQuery} Official MV`;
+    } else if (state.searchMode === 'lyrics' && !/เนื้อเพลง|lyric/i.test(finalQuery)) {
+      finalQuery = `${finalQuery} เนื้อเพลง lyrics`;
     }
 
     state.activeTab = 'search';
@@ -492,6 +499,34 @@
     el.remoteSfx.querySelectorAll('[data-sfx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         sendCommand('sfx', { name: btn.dataset.sfx }, `ส่งเสียง ${btn.textContent.trim()} แล้ว!`);
+      });
+    });
+  }
+
+  if (el.rBtnToggleLyrics) {
+    el.rBtnToggleLyrics.addEventListener('click', () => {
+      sendCommand('toggle_lyrics', null, 'สลับการแสดงเนื้อเพลงแล้ว');
+    });
+  }
+
+  if (el.remoteLyricsBar) {
+    el.remoteLyricsBar.querySelectorAll('[data-ldelta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sendCommand('lyrics_offset', { delta: Number(btn.dataset.ldelta) }, `ปรับจังหวะเนื้อเพลง ${btn.textContent.trim()}`);
+      });
+    });
+  }
+
+  if (el.rSearchModes) {
+    el.rSearchModes.querySelectorAll('.mode-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.searchMode = btn.dataset.mode;
+        el.rSearchModes.querySelectorAll('.mode-pill').forEach((b) => {
+          b.classList.toggle('active', b.dataset.mode === state.searchMode);
+        });
+        if (el.rSearchInput.value.trim()) {
+          performSearch(el.rSearchInput.value);
+        }
       });
     });
   }
