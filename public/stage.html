@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TorTonn karaoke — จอที่ 2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; background: #000; color: #f5f8ff;
+      font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden;
+    }
+    #stagePlayer { width: 100%; height: 100%; }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 12px;
+      background: radial-gradient(circle, rgba(124, 58, 237, 0.28), #000 72%);
+      text-align: center; padding: 24px;
+    }
+    #splash.hidden { display: none; }
+    h2 { font-size: 26px; font-weight: 800; color: #fbbf24; }
+    p { font-size: 15px; color: #98aace; }
+    .fs-btn {
+      position: fixed; right: 16px; bottom: 16px; z-index: 10;
+      padding: 10px 16px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.7);
+      background: rgba(17, 25, 51, 0.85); color: #fff; font-weight: 700; cursor: pointer;
+      opacity: 0.35; transition: opacity 0.2s;
+    }
+    .fs-btn:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="stagePlayer"></div>
+  <div id="splash">
+    <h2>🎤 YT MV Karaoke — จอที่ 2</h2>
+    <p>ลากหน้าต่างนี้ไปไว้ที่ทีวีหรือจอเสริม แล้วเลือกเพลงจากหน้าต่างหลักได้เลย</p>
+  </div>
+  <button class="fs-btn" id="btnFs" type="button">⛶ เต็มจอ</button>
+
+  <script>
+    const channel = new BroadcastChannel('yt-karaoke-stage');
+    const splash = document.getElementById('splash');
+    let player = null;
+    let ready = false;
+    let pending = null;
+
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+
+    window.onYouTubeIframeAPIReady = () => {
+      player = new YT.Player('stagePlayer', {
+        width: '100%',
+        height: '100%',
+        playerVars: { autoplay: 1, controls: 0, modestbranding: 1, rel: 0, iv_load_policy: 3 },
+        events: {
+          onReady: () => {
+            ready = true;
+            channel.postMessage({ action: 'stage-ready' });
+            if (pending) { handleMessage(pending); pending = null; }
+          }
+        }
+      });
+    };
+
+    function handleMessage(data) {
+      if (!ready || !player) { pending = data; return; }
+      if (data.action === 'load' && data.track) {
+        splash.classList.add('hidden');
+        player.loadVideoById({ videoId: data.track.videoId, startSeconds: data.time || 0 });
+        applyAudio(data);
+      } else if (data.action === 'play') {
+        player.playVideo();
+      } else if (data.action === 'pause') {
+        player.pauseVideo();
+      } else if (data.action === 'seek') {
+        player.seekTo(data.time || 0, true);
+      } else if (data.action === 'stop') {
+        player.stopVideo();
+        splash.classList.remove('hidden');
+      } else if (data.action === 'audio') {
+        applyAudio(data);
+      }
+    }
+
+    function applyAudio(data) {
+      if (data.muted) player.mute();
+      else { player.unMute(); player.setVolume(data.volume ?? 100); }
+      if (data.rate) { try { player.setPlaybackRate(data.rate); } catch {} }
+    }
+
+    channel.onmessage = (e) => handleMessage(e.data || {});
+    window.addEventListener('beforeunload', () => channel.postMessage({ action: 'stage-closed' }));
+
+    document.getElementById('btnFs').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+  </script>
+</body>
+</html>

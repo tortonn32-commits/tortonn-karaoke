@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="midnight-neon">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060916" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TorTonn karaoke" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>TorTonn karaoke — ค้นหาและร้องเพลงจาก YouTube</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="hdr">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <img src="/icon-192.png" alt="TorTonn karaoke" />
+        </div>
+        <div class="brand-text">
+          <h1>TorTonn karaoke</h1>
+          <div class="sub">YouTube Only · ห้องรีโมต: <span id="hdrRoomCode">----</span></div>
+        </div>
+      </div>
+
+      <div class="hdr-btns">
+        <button class="btn" id="btnRemoteQr" type="button">📱 รีโมต (QR)</button>
+        <button class="btn" id="btnSecondScreen" type="button">🖥 จอที่ 2 : ปิด</button>
+        <button class="btn" id="btnTheme" type="button">🎨 ธีม</button>
+        <button class="btn pri" id="btnQueueHeader" type="button">🎵 เพลลิสต์ (0)</button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="body">
+      <!-- Left: YouTube Video Player -->
+      <section class="panel player-panel">
+        <div class="stage-wrap is-empty" id="stageWrap">
+          <div id="ytPlayer"></div>
+
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="38" height="38" viewBox="0 0 24 24" fill="#ffffff">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </div>
+            <div class="empty-title">พร้อมร้องคาราโอเกะจาก YouTube</div>
+            <div class="empty-sub">ค้นหาชื่อเพลง ศิลปิน หรือวางลิงก์ YouTube ทางด้านขวาเพื่อเริ่มเล่นหรือเพิ่มเข้าคิวเพลง</div>
+          </div>
+
+          <div class="fs-hint" id="fsHint">กด Back เพื่อออกจากเต็มจอ · OK เล่น/พัก · → เพลงถัดไป</div>
+          <div class="up-next-banner" id="upNextBanner">
+            <div class="up-next-tag" id="upNextTag">⏭ เพลงถัดไป</div>
+            <div class="up-next-title" id="upNextTitle"></div>
+          </div>
+          <div class="sfx-banner" id="sfxBanner"></div>
+          <div class="fs-top">
+            <div class="fs-title" id="fsTitle">พร้อมร้องคาราโอเกะ</div>
+            <div class="fs-next" id="fsNext"></div>
+          </div>
+          <div class="fs-bot">
+            <button class="btn pri" id="fsPlayPause" type="button">⏸ พัก</button>
+            <button class="btn" id="fsRestart" type="button">⏮ เริ่มใหม่</button>
+            <button class="btn" id="fsNextBtn" type="button">⏭ ถัดไป</button>
+            <button class="btn" id="fsExit" type="button">✕ ออกจากเต็มจอ</button>
+          </div>
+        </div>
+
+        <div class="now-meta">
+          <div class="now-title" id="nowPlaying">พร้อมร้องคาราโอเกะ</div>
+          <div class="status-row">
+            <span id="statusText">โหมด YouTube พร้อมใช้งาน</span>
+            <span id="timeText">0:00 / 0:00</span>
+          </div>
+        </div>
+
+        <input type="range" class="seek-bar" id="seekBar" min="0" max="1000" value="0" aria-label="แถบเวลาเพลง" />
+
+        <div class="btn-row">
+          <button class="btn pri" id="btnPlayPause" type="button">▶ เล่น</button>
+          <button class="btn" id="btnRestart" type="button">⏮ เริ่มใหม่</button>
+          <button class="btn" id="btnNext" type="button">⏭ ถัดไป</button>
+          <button class="btn" id="btnStop" type="button">⏹ หยุด</button>
+          <button class="btn" id="btnAudio" type="button">🔊 100%</button>
+          <button class="btn" id="btnSpeed" type="button">⚡ 1.0x</button>
+          <button class="btn" id="btnFullscreen" type="button">⛶ เต็มจอ</button>
+        </div>
+      </section>
+
+      <!-- Right: YouTube Search, Queue & History -->
+      <section class="panel library-panel">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="search" id="tabSearch" type="button">▶ ค้นหา</button>
+          <button class="tab" data-tab="queue" id="tabQueue" type="button">🎵 คิว (0)</button>
+          <button class="tab" data-tab="favorites" id="tabFavorites" type="button">❤️ โปรด</button>
+          <button class="tab" data-tab="history" id="tabHistory" type="button">🕒 ล่าสุด</button>
+        </div>
+
+        <div class="search-area" id="searchArea">
+          <form class="search-row" id="searchForm">
+            <input
+              type="text"
+              class="search-input"
+              id="searchInput"
+              placeholder="พิมพ์ชื่อเพลง ศิลปิน หรือวางลิงก์ YouTube..."
+              autocomplete="off"
+            />
+            <button class="btn pri" id="btnSearch" type="submit">🔍 ค้นหา</button>
+            <button class="btn icon-only" id="btnVoice" type="button" title="ค้นหาด้วยเสียง (ภาษาไทย)">🎤</button>
+          </form>
+          <div class="search-opts">
+            <label class="karaoke-toggle">
+              <input type="checkbox" id="chkAutoKaraoke" checked />
+              <span>เติมคำว่า "คาราโอเกะ" อัตโนมัติเวลาค้นหา</span>
+            </label>
+          </div>
+          <div class="rec-cats" id="recCats" role="group" aria-label="หมวดเพลงแนะนำ">
+            <button class="rec-pill active" data-cat="hot" type="button">🔥 ฮิตแนะนำ</button>
+            <button class="rec-pill" data-cat="rock" type="button">🎸 ร็อก</button>
+            <button class="rec-pill" data-cat="lukthung" type="button">🌾 ลูกทุ่ง</button>
+            <button class="rec-pill" data-cat="90s" type="button">📼 ยุค 90</button>
+            <button class="rec-pill" data-cat="inter" type="button">🌍 สากล</button>
+          </div>
+        </div>
+
+        <div class="list-meta-bar">
+          <div class="list-meta" id="listMeta">กำลังโหลดเพลงแนะนำ...</div>
+          <button class="btn-link-accent" id="btnBackRec" type="button" style="display:none;">✨ กลับไปเพลงแนะนำ</button>
+          <button class="btn-link-danger" id="btnClearList" type="button" style="display:none;">🗑 ล้างทั้งหมด</button>
+        </div>
+
+        <div class="list" id="songList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Song Action Modal -->
+  <div class="modal-bg" id="songModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" id="songModalTitle">ชื่อเพลง</div>
+          <div class="modal-sub" id="songModalSub">ศิลปิน · 0:00</div>
+        </div>
+      </div>
+      <img class="modal-thumb" id="songModalThumb" src="" alt="ภาพปกเพลง" />
+      <div class="act-list">
+        <button class="act-row pri" id="actPlayNow" type="button">▶ เล่นทันที</button>
+        <button class="act-row" id="actPlayNext" type="button">⏭ เล่นเป็นเพลงถัดไป</button>
+        <button class="act-row" id="actAddQueue" type="button">➕ เพิ่มเข้าคิวเพลง</button>
+        <button class="act-row" id="actToggleFav" type="button">🤍 เพิ่มในเพลงโปรด</button>
+        <button class="act-row cancel" id="actCancel" type="button">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio & Speed Modal -->
+  <div class="modal-bg" id="audioModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">🎛 เสียงและความเร็วเพลง</div>
+          <div class="modal-sub">ปรับความดังและจังหวะการเล่นของ YouTube Player</div>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>🔊 ความดังเสียง</span>
+          <span id="volVal">100%</span>
+        </div>
+        <input type="range" class="seek-bar" id="volSlider" min="0" max="100" value="100" />
+        <button class="btn" id="btnMuteToggle" type="button">🔇 ปิดเสียง (Mute)</button>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>⚡ ความเร็วเพลง</span>
+          <span id="speedVal">1.0x</span>
+        </div>
+        <div class="speed-pills" id="speedPills">
+          <button class="speed-pill" data-rate="0.75" type="button">0.75x</button>
+          <button class="speed-pill" data-rate="0.85" type="button">0.85x</button>
+          <button class="speed-pill active" data-rate="1" type="button">1.0x</button>
+          <button class="speed-pill" data-rate="1.15" type="button">1.15x</button>
+          <button class="speed-pill" data-rate="1.25" type="button">1.25x</button>
+        </div>
+      </div>
+
+      <button class="act-row pri" id="btnAudioDone" type="button">เสร็จสิ้น</button>
+    </div>
+  </div>
+
+  <!-- Theme Modal -->
+  <div class="modal-bg" id="themeModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">🎨 เลือกธีม</div>
+          <div class="modal-sub">เปลี่ยนสไตล์หน้าจอตามบรรยากาศการร้องเพลง</div>
+        </div>
+      </div>
+
+      <div class="theme-sec-title">Luxury Themes</div>
+      <div class="theme-grid" id="luxuryThemes"></div>
+
+      <div class="theme-sec-title">Liquid Glass Themes</div>
+      <div class="theme-grid" id="glassThemes"></div>
+
+      <button class="act-row cancel" id="btnThemeClose" type="button">ปิด</button>
+    </div>
+  </div>
+
+  <!-- Remote QR Modal -->
+  <div class="modal-bg" id="qrModal">
+    <div class="modal qr-modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title">📱 รีโมตเลือกเพลงจากมือถือ</div>
+          <div class="modal-sub">สแกน QR Code ด้วยมือถือที่ต่อ Wi-Fi วงเดียวกัน</div>
+        </div>
+      </div>
+
+      <div class="qr-box">
+        <img id="qrImg" class="qr-img" src="" alt="QR Code สำหรับเชื่อมต่อรีโมตมือถือ" />
+      </div>
+
+      <div class="qr-room-row">
+        <span class="qr-room-label">รหัสห้อง</span>
+        <span class="qr-room-code" id="qrRoomCode">----</span>
+      </div>
+
+      <div class="qr-status" id="qrStatus">📱 มือถือที่เชื่อมต่ออยู่: 0 เครื่อง</div>
+
+      <div class="qr-url-row">
+        <input type="text" class="search-input qr-url-input" id="qrUrlInput" readonly />
+        <button class="btn pri" id="btnCopyQrUrl" type="button">📋 คัดลอก</button>
+      </div>
+
+      <div class="qr-actions">
+        <button class="btn" id="btnNewRoom" type="button">🔄 สุ่มรหัสห้องใหม่</button>
+        <button class="btn pri" id="btnQrClose" type="button">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TV On-Screen Keyboard Modal -->
+  <div class="modal-bg" id="tvKbModal">
+    <div class="modal tv-kb-modal" role="dialog" aria-modal="true">
+      <div class="tv-kb-top">
+        <div class="tv-kb-preview" id="tvKbPreview"><span class="tv-kb-placeholder">พิมพ์ชื่อเพลงหรือศิลปิน...</span></div>
+        <button class="btn pri tv-kb-search-top" id="tvKbGoTop" type="button">🔍 ค้นหา</button>
+      </div>
+      <div class="tv-kb-quick" id="tvKbQuick">
+        <button class="tv-kb-chip" data-insert="คาราโอเกะ " type="button">คาราโอเกะ</button>
+        <button class="tv-kb-chip" data-insert="bodyslam " type="button">bodyslam</button>
+        <button class="tv-kb-chip" data-insert="loso " type="button">loso</button>
+        <button class="tv-kb-chip" data-insert="potato " type="button">potato</button>
+        <button class="tv-kb-chip" data-insert="ลูกทุ่ง " type="button">ลูกทุ่ง</button>
+        <button class="tv-kb-chip" data-insert="GMM " type="button">GMM</button>
+      </div>
+      <div class="tv-kb-grid" id="tvKbGrid"></div>
+      <div class="tv-kb-actions">
+        <button class="btn tv-kb-act" id="tvKbLang" type="button">🌐 อังกฤษ / 123</button>
+        <button class="btn tv-kb-act" id="tvKbSpace" type="button">␣ เว้นวรรค</button>
+        <button class="btn tv-kb-act" id="tvKbBack" type="button">⌫ ลบ</button>
+        <button class="btn tv-kb-act" id="tvKbClear" type="button">🗑 ล้าง</button>
+        <button class="btn pri tv-kb-act" id="tvKbSearch" type="button">🔍 ค้นหาเลย</button>
+        <button class="btn tv-kb-act" id="tvKbClose" type="button">✕ ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/app.js"></script>
+  <script src="/tv-nav.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

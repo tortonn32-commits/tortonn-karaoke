@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/remote", "destination": "/remote.html" },
+    { "source": "/remote/", "destination": "/remote.html" },
+    { "source": "/api/yt", "destination": "/api/yt.py" },
+    { "source": "/api/recommended", "destination": "/api/recommended.py" },
+    { "source": "/api/info", "destination": "/api/info.py" },
+    { "source": "/api/health", "destination": "/api/health.py" },
+    { "source": "/api/room/:code/:action", "destination": "/api/room.py?code=:code&action=:action" }
+  ]
+}

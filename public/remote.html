@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="midnight-neon">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060916" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TorTonn Remote" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>รีโมตมือถือ — TorTonn karaoke</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/remote.css" />
+</head>
+<body>
+  <div class="remote-app">
+    <!-- Top Header -->
+    <header class="r-hdr">
+      <div class="r-brand">
+        <div class="brand-icon r-icon" aria-hidden="true">
+          <img src="/icon-192.png" alt="TorTonn karaoke" />
+        </div>
+        <div>
+          <h1>รีโมต TorTonn karaoke</h1>
+          <div class="r-conn" id="connBadge">🔴 ยังไม่ได้เชื่อมต่อห้อง</div>
+        </div>
+      </div>
+      <button class="btn r-toggle-ctrl" id="btnTogglePad" type="button">🎛 รีโมต</button>
+    </header>
+
+    <!-- Room Connect Bar -->
+    <form class="r-room-bar" id="roomForm">
+      <input
+        type="text"
+        inputmode="numeric"
+        maxlength="6"
+        class="search-input r-room-input"
+        id="roomInput"
+        placeholder="ใส่รหัสห้อง 4 หลัก..."
+      />
+      <button class="btn pri" type="submit">🔗 เชื่อมต่อ</button>
+    </form>
+
+    <!-- Now Playing Card -->
+    <section class="r-now">
+      <div class="r-now-label" id="rStatus">กำลังเล่น</div>
+      <div class="r-now-title" id="rNowPlaying">ยังไม่มีเพลงที่กำลังเล่น</div>
+    </section>
+
+    <!-- Remote Control Pad (collapsible) -->
+    <section class="r-pad" id="remotePad">
+      <button class="btn pri" data-cmd="toggle_play" type="button">⏯ เล่น/พัก</button>
+      <button class="btn" data-cmd="restart" type="button">⏮ เริ่มใหม่</button>
+      <button class="btn" data-cmd="next" type="button">⏭ ถัดไป</button>
+      <button class="btn" data-cmd="stop" type="button">⏹ หยุด</button>
+      <button class="btn" data-cmd="vol_down" type="button">🔉 เสียง-</button>
+      <button class="btn" data-cmd="vol_up" type="button">🔊 เสียง+</button>
+      <button class="btn" data-cmd="toggle_mute" type="button">🔇 ปิดเสียง</button>
+      <button class="btn" data-cmd="fullscreen" type="button">⛶ เต็มจอ</button>
+    </section>
+
+    <!-- Soundboard Effects -->
+    <section class="r-sfx" id="remoteSfx">
+      <button class="btn sfx-btn" data-sfx="clap" type="button">👏 ปรบมือ</button>
+      <button class="btn sfx-btn" data-sfx="cheer" type="button">🎉 หิ้ววว!</button>
+      <button class="btn sfx-btn" data-sfx="horn" type="button">🎺 แตร</button>
+      <button class="btn sfx-btn" data-sfx="drum" type="button">🥁 ตบมุก</button>
+      <button class="btn sfx-btn" data-sfx="sparkle" type="button">✨ ซึ้ง</button>
+    </section>
+
+    <!-- Tabs -->
+    <div class="r-tabs">
+      <button class="tab active" data-tab="search" id="rTabSearch" type="button">▶ ค้นหา</button>
+      <button class="tab" data-tab="queue" id="rTabQueue" type="button">🎵 คิว (0)</button>
+      <button class="tab" data-tab="favorites" id="rTabFav" type="button">❤️ โปรด</button>
+    </div>
+
+    <!-- Search Area -->
+    <div class="search-area" id="rSearchArea">
+      <form class="search-row" id="rSearchForm">
+        <input
+          type="text"
+          class="search-input"
+          id="rSearchInput"
+          placeholder="พิมพ์ชื่อเพลง ศิลปิน หรือวางลิงก์ YouTube..."
+          autocomplete="off"
+        />
+        <button class="btn pri" id="rBtnSearch" type="submit">🔍 ค้นหา</button>
+        <button class="btn icon-only" id="rBtnVoice" type="button" title="ค้นหาด้วยเสียง">🎤</button>
+      </form>
+      <div class="search-opts">
+        <label class="karaoke-toggle">
+          <input type="checkbox" id="rChkKaraoke" checked />
+          <span>เติมคำว่า "คาราโอเกะ" อัตโนมัติ</span>
+        </label>
+      </div>
+      <div class="rec-cats" id="rRecCats" role="group" aria-label="หมวดเพลงแนะนำ">
+        <button class="rec-pill active" data-cat="hot" type="button">🔥 ฮิตแนะนำ</button>
+        <button class="rec-pill" data-cat="rock" type="button">🎸 ร็อก</button>
+        <button class="rec-pill" data-cat="lukthung" type="button">🌾 ลูกทุ่ง</button>
+        <button class="rec-pill" data-cat="90s" type="button">📼 ยุค 90</button>
+        <button class="rec-pill" data-cat="inter" type="button">🌍 สากล</button>
+      </div>
+    </div>
+
+    <div class="list-meta" id="rListMeta">กำลังโหลดเพลงแนะนำ...</div>
+
+    <!-- Results / Queue List -->
+    <div class="r-list" id="rSongList"></div>
+  </div>
+
+  <!-- Song Action Modal -->
+  <div class="modal-bg" id="rSongModal">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-hdr">
+        <div>
+          <div class="modal-title" id="rModalTitle">ชื่อเพลง</div>
+          <div class="modal-sub" id="rModalSub">ศิลปิน · 0:00</div>
+        </div>
+      </div>
+      <img class="modal-thumb" id="rModalThumb" src="" alt="ภาพปกเพลง" />
+      <div class="act-list">
+        <button class="act-row pri" id="rActAddQueue" type="button">➕ เพิ่มเข้าคิวเพลง</button>
+        <button class="act-row" id="rActPlayNext" type="button">⏭ เล่นเป็นเพลงถัดไป</button>
+        <button class="act-row" id="rActPlayNow" type="button">▶ เล่นทันที</button>
+        <button class="act-row" id="rActToggleFav" type="button">❤️ เพิ่ม/ลบ เพลงโปรด</button>
+        <button class="act-row cancel" id="rActCancel" type="button">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/remote.js"></script>
+</body>
+</html>
